@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GWS | Ultimate AI Portal & Leaderboard</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --primary: #6c5ce7;
+            --accent: #a29bfe;
+            --bg-gradient: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            --glass: rgba(255, 255, 255, 0.1);
+            --success: #00ffcc;
+            --gold: #ffd700;
+            --error: #ff4757;
+        }
+
+        * { box-sizing: border-box; transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+
+        body {
+            margin: 0; font-family: 'Poppins', sans-serif;
+            background: var(--bg-gradient); background-size: 400% 400%;
+            animation: moveBG 15s infinite alternate; color: #fff;
+            min-height: 100vh; overflow-x: hidden;
+        }
+
+        @keyframes moveBG { 0% { background-position: 0% 50%; } 100% { background-position: 100% 50%; } }
+
+        .header { text-align: center; padding: 20px; }
+        .logo {
+            width: 75px; height: 75px; background: #fff; border-radius: 50%;
+            display: inline-block; box-shadow: 0 0 20px var(--accent);
+            animation: pulse 2.5s infinite; padding: 10px;
+        }
+        @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+
+        .container { max-width: 1000px; margin: 0 auto; padding: 20px; display: grid; grid-template-columns: 1fr; gap: 20px; }
+        
+        @media (min-width: 900px) { .container { grid-template-columns: 2fr 1fr; } }
+
+        .panel {
+            background: var(--glass); backdrop-filter: blur(25px);
+            border: 1px solid rgba(255,255,255,0.2); border-radius: 30px;
+            padding: 30px; box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            text-align: center; animation: slideUp 0.6s ease-out;
+        }
+
+        @keyframes slideUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+
+        input, textarea {
+            width: 100%; padding: 15px; margin: 10px 0; border-radius: 12px;
+            border: none; background: rgba(255,255,255,0.1); color: #fff; outline: none; font-size: 1rem;
+        }
+
+        button {
+            padding: 12px 20px; border-radius: 12px; border: none;
+            background: var(--primary); color: white; font-weight: 600;
+            cursor: pointer; margin: 5px; text-transform: uppercase; font-size: 0.8rem;
+        }
+        button:hover { background: var(--success); color: #000; transform: translateY(-3px); }
+
+        /* Typing Engine */
+        .text-display {
+            background: rgba(0,0,0,0.4); padding: 25px; border-radius: 20px;
+            text-align: left; font-size: 1.3rem; line-height: 1.6; min-height: 120px;
+            user-select: none; white-space: pre-wrap; margin-bottom: 15px;
+        }
+        .correct { color: var(--success); }
+        .incorrect { color: var(--error); background: rgba(255, 71, 87, 0.2); border-radius: 4px; }
+
+        /* Leaderboard Style */
+        .leaderboard-panel { background: rgba(255,255,255,0.05); border-radius: 25px; padding: 20px; border: 1px solid var(--accent); }
+        .rank-title { font-family: 'Orbitron', sans-serif; color: var(--gold); margin-bottom: 15px; font-size: 1.2rem; }
+        .rank-item {
+            display: flex; justify-content: space-between; padding: 10px;
+            background: rgba(0,0,0,0.2); border-radius: 10px; margin-bottom: 8px; font-size: 0.85rem;
+        }
+        .rank-item:first-child { border: 1px solid var(--gold); box-shadow: 0 0 10px var(--gold); }
+
+        #resultPopup {
+            position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            width: 350px; background: #fff; color: #333; padding: 40px;
+            border-radius: 30px; z-index: 9999; box-shadow: 0 0 200px rgba(0,0,0,1);
+            text-align: center; display: none;
+        }
+
+        .hidden { display: none !important; }
+        footer { text-align: center; padding: 25px; background: rgba(0,0,0,0.5); font-size: 0.9rem; margin-top: 40px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <img src="https://via.placeholder.com/100/FFFFFF/6c5ce7?text=GWS" alt="GWS Logo" class="logo">
+    </div>
+
+    <div class="container">
+        <div>
+            <div id="loginPanel" class="panel">
+                <h2 style="font-family: 'Orbitron';">PORTAL ACCESS</h2>
+                <input type="text" id="adminId" placeholder="Admin ID">
+                <input type="password" id="adminPass" placeholder="KBS Year Password">
+                <button onclick="handleAuth()">Unlock System</button>
+            </div>
+
+            <div id="masterPanel" class="panel hidden">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <h3>⚡ AI Master Dashboard</h3>
+                    <button onclick="location.reload()" style="background:var(--error); font-size:0.6rem;">Exit</button>
+                </div>
+
+                <div style="background:rgba(255,255,255,0.05); padding:15px; border-radius:15px; margin:15px 0;">
+                    <button onclick="document.getElementById('fileInput').click()">🤖 AI Detect & Upload</button>
+                    <button onclick="window.open('https://forms.gle/a12n9pnAA3G17Qkd6')">Register</button>
+                    <button onclick="window.open('https://docs.google.com/spreadsheets/d/1Tg2r3eTPEnruQ_iT70560TyvMrSRpajvSxZxtzTsDHU/edit?usp=sharing')">Results Sheet</button>
+                    <input type="file" id="fileInput" class="hidden" onchange="handleAIUpload()">
+                </div>
+
+                <div id="controls">
+                    <p>Select Language:</p>
+                    <button onclick="setLang('English')">English</button>
+                    <button onclick="setLang('Hindi')">Hindi</button>
+                    <button onclick="setLang('Bengali')">Bengali</button>
+                    
+                    <div id="catBox" class="hidden" style="margin-top:15px;">
+                        <p>Select Category:</p>
+                        <button onclick="setLevel('Beginner')">Beginner</button>
+                        <button onclick="setLevel('Advanced')">Advanced</button>
+                        <button onclick="setLevel('Expert')">Expert</button>
+                    </div>
+                </div>
+
+                <div id="typingArea" class="hidden" style="margin-top:30px;">
+                    <div id="refBox" class="text-display">Reference text...</div>
+                    <textarea id="userInput" placeholder="Start typing here... Timer starts automatically!" oninput="onType()"></textarea>
+                    <div style="font-family:'Orbitron'; font-size:1.2rem; color:var(--success); margin:15px 0;">
+                        <span id="timer">00s</span> | <span id="wpm">0 WPM</span>
+                    </div>
+                    <button onclick="submitTest()" style="width:100%; background:var(--success); color:#000; font-weight:bold;">SUBMIT DATA</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="rankPanel" class="leaderboard-panel hidden">
+            <h3 class="rank-title">🏆 LIVE RANKING</h3>
+            <div id="rankList">
+                <div class="rank-item"><span>1. Anshu Triwedi</span> <span>98 WPM</span></div>
+                <div class="rank-item"><span>2. Student A</span> <span>72 WPM</span></div>
+                <div class="rank-item"><span>3. Student B</span> <span>65 WPM</span></div>
+                <p style="font-size: 0.7rem; opacity: 0.5; margin-top: 15px;">Real-time sync enabled.</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="resultPopup">
+        <h2 style="color:var(--primary)">SUCCESS! ✨</h2>
+        <div id="popupBody" style="font-size:0.9rem; text-align:left; margin:20px 0; border-top:1px solid #eee; padding-top:10px;"></div>
+        <p style="font-size:0.7rem; color:#999;">Closing automatically in 15 seconds...</p>
+        <button onclick="closePopup()">OK</button>
+    </div>
+
+    <footer>Developed by Mr. Anshu Triwedi</footer>
+
+    <script>
+        const CLOUD_NAME = "GWS";
+        const ADMIN_ID = "Dhriti@123456";
+        const PASS = `KBS${new Date().getFullYear()}@12345`;
+        
+        let cLang = "", cLevel = "", seconds = 0, timer = null, active = false;
+        let ranks = [{n: "Anshu Triwedi", w: 98}, {n: "Ravi K.", w: 85}, {n: "Priya S.", w: 74}];
+
+        let db = {
+            English: { Beginner: "A quick brown fox.", Advanced: "Innovation distinguishes between a leader and a follower.", Expert: "The juxtaposition of complex architectural structures remains unparalleled." },
+            Hindi: { Beginner: "मेरा नाम अंशु है।", Advanced: "शिक्षा ही सफलता की सबसे बड़ी कुंजी है।", Expert: "वैश्वीकरण के इस युग में सूचना प्रौद्योगिकी का महत्व अत्यधिक बढ़ गया है।" },
+            Bengali: { Beginner: "আমি বাংলায় কথা বলি।", Advanced: "রবীন্দ্রনাথ ঠাকুরের সৃষ্টি বাংলা সাহিত্যকে সমৃদ্ধ করেছে।", Expert: "মহাবিশ্বের অসীম রহস্য উদঘাটনে বিজ্ঞানীরা নিরন্তর গবেষণা চালিয়ে যাচ্ছেন।" }
+        };
+
+        function handleAuth() {
+            if(document.getElementById('adminId').value === ADMIN_ID && document.getElementById('adminPass').value === PASS) {
+                document.getElementById('loginPanel').classList.add('hidden');
+                document.getElementById('masterPanel').classList.remove('hidden');
+                document.getElementById('rankPanel').classList.remove('hidden');
+                renderRanks();
+            } else { alert("Error: Access Key Mismatch"); }
+        }
+
+        function setLang(l) { cLang = l; document.getElementById('catBox').classList.remove('hidden'); reset(); }
+        function setLevel(lvl) { 
+            cLevel = lvl; 
+            document.getElementById('typingArea').classList.remove('hidden');
+            document.getElementById('refBox').innerText = db[cLang][cLevel];
+            reset();
+        }
+
+        function reset() { 
+            clearInterval(timer); seconds = 0; active = false; 
+            document.getElementById('userInput').value = "";
+            document.getElementById('timer').innerText = "00s";
+            document.getElementById('wpm').innerText = "0 WPM";
+        }
+
+        function onType() {
+            if(!active) {
+                active = true;
+                timer = setInterval(() => { seconds++; document.getElementById('timer').innerText = seconds + "s"; }, 1000);
+            }
+            const ref = document.getElementById('refBox').innerText;
+            const usr = document.getElementById('userInput').value;
+            let html = "";
+            for(let i=0; i<ref.length; i++){
+                if(i < usr.length) html += `<span class="${ref[i]===usr[i]?'correct':'incorrect'}">${ref[i]}</span>`;
+                else html += ref[i];
+            }
+            document.getElementById('refBox').innerHTML = html;
+            const wpm = seconds > 0 ? Math.round((usr.trim().split(/\s+/).length / seconds) * 60) : 0;
+            document.getElementById('wpm').innerText = wpm + " WPM";
+        }
+
+        function submitTest() {
+            clearInterval(timer);
+            const wpmVal = parseInt(document.getElementById('wpm').innerText);
+            
+            // Add to Leaderboard
+            ranks.push({n: "Current User", w: wpmVal});
+            ranks.sort((a,b) => b.w - a.w);
+            renderRanks();
+
+            document.getElementById('popupBody').innerHTML = `
+                <b>Student:</b> Dhriti/Admin<br>
+                <b>Score:</b> ${wpmVal} WPM<br>
+                <b>Accuracy:</b> ${Math.round((document.querySelectorAll('.correct').length / document.getElementById('refBox').innerText.length) * 100)}%<br>
+                <b>Language:</b> ${cLang} (${cLevel})
+            `;
+            document.getElementById('resultPopup').style.display = 'block';
+            setTimeout(closePopup, 15000);
+        }
+
+        function renderRanks() {
+            const list = document.getElementById('rankList');
+            list.innerHTML = "";
+            ranks.slice(0, 5).forEach((r, i) => {
+                list.innerHTML += `<div class="rank-item"><span>${i+1}. ${r.n}</span> <span>${r.w} WPM</span></div>`;
+            });
+        }
+
+        function closePopup() { document.getElementById('resultPopup').style.display='none'; reset(); }
+
+        async function handleAIUpload() {
+            const file = document.getElementById('fileInput').files[0];
+            const txt = await file.text();
+            let l = "English";
+            if(/[\u0900-\u097F]/.test(txt)) l = "Hindi";
+            else if(/[\u0980-\u09FF]/.test(txt)) l = "Bengali";
+            let v = txt.length > 150 ? "Expert" : (txt.length > 50 ? "Advanced" : "Beginner");
+            alert(`AI Analysis Complete: Found ${l} (${v}) text.`);
+            db[l][v] = txt;
+            setLang(l); setLevel(v);
+        }
+    </script>
+</body>
+</html>
